@@ -1,0 +1,22 @@
+{
+  "name": "당장토스 - 전통시장 마감할인",
+  "short_name": "당장토스",
+  "description": "전통시장 마감할인 음식을 지금 바로",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#FF6B2B",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
