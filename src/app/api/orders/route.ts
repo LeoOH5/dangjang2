@@ -1,49 +1,59 @@
 import { NextResponse } from 'next/server'
-import { getDB, updateDB } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { generateId, generateTicketNumber } from '@/lib/utils'
-import { Order } from '@/lib/types'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const marketId = searchParams.get('marketId')
-  const db = getDB()
-  const orders = marketId
-    ? db.orders.filter((o) => o.marketId === marketId)
-    : db.orders
-  return NextResponse.json(orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+
+  let query = supabase.from('orders').select('*').order('created_at', { ascending: false })
+  if (marketId) query = query.eq('market_id', marketId)
+
+  const { data, error } = await query
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json((data || []).map(toCamel))
 }
 
 export async function POST(request: Request) {
   const body = await request.json()
-  let created: Order | null = null
 
-  updateDB((db) => {
-    const market = db.markets.find((m) => m.id === body.marketId)
-    const order: Order = {
-      id: generateId(),
-      ticketNumber: generateTicketNumber(),
-      marketId: body.marketId,
-      marketName: market?.name || '',
-      items: body.items,
-      totalPrice: body.totalPrice,
-      customerName: body.customerName,
-      customerPhone: body.customerPhone,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    }
-    created = order
-    db.orders.push(order)
-    db.markets = db.markets.map((m) =>
-      m.id === body.marketId ? { ...m, orderCount: m.orderCount + 1 } : m
-    )
-    body.items.forEach((item: { menuItemId: string; quantity: number }) => {
-      db.discounts = db.discounts.map((d) =>
-        d.menuItemId === item.menuItemId
-          ? { ...d, soldCount: d.soldCount + item.quantity }
-          : d
-      )
-    })
-    return db
-  })
-  return NextResponse.json({ success: true, order: created })
+  const { data: market } = await supabase
+    .from('markets')
+    .select('name')
+    .eq('id', body.marketId)
+    .single()
+
+  const orderId = generateId()
+  const { data, error } = await supabase.from('orders').insert({
+    id: orderId,
+    ticket_number: generateTicketNumber(),
+    market_id: body.marketId,
+    market_name: market?.name || '',
+    items: body.items,
+    total_price: body.totalPrice,
+    customer_name: body.customerName,
+    customer_phone: body.customerPhone,
+    status: 'pending',
+  }).select().single()
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  await supabase.rpc('increment_order_count', { market_id: body.marketId })
+
+  return NextResponse.json({ success: true, order: toCamel(data) })
+}
+
+function toCamel(o: Record<string, unknown>) {
+  return {
+    id: o.id,
+    ticketNumber: o.ticket_number,
+    marketId: o.market_id,
+    marketName: o.market_name,
+    items: o.items,
+    totalPrice: o.total_price,
+    customerName: o.customer_name,
+    customerPhone: o.customer_phone,
+    status: o.status,
+    createdAt: o.created_at,
+  }
 }

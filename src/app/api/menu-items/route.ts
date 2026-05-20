@@ -1,45 +1,38 @@
 import { NextResponse } from 'next/server'
-import { getDB, updateDB } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { generateId } from '@/lib/utils'
-import { MenuItem } from '@/lib/types'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const marketId = searchParams.get('marketId')
-  const db = getDB()
-  const items = marketId
-    ? db.menuItems.filter((mi) => mi.marketId === marketId)
-    : db.menuItems
-  return NextResponse.json(items)
+
+  let query = supabase.from('menu_items').select('*')
+  if (marketId) query = query.eq('market_id', marketId)
+
+  const { data, error } = await query
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json(data || [])
 }
 
 export async function POST(request: Request) {
   const body = await request.json()
-  let created: MenuItem | null = null
-  updateDB((db) => {
-    const item: MenuItem = {
-      id: generateId(),
-      marketId: body.marketId,
-      name: body.name,
-      originalPrice: Number(body.originalPrice),
-      description: body.description || '',
-      isAvailable: true,
-      createdAt: new Date().toISOString(),
-    }
-    created = item
-    db.menuItems.push(item)
-    return db
-  })
-  return NextResponse.json({ success: true, item: created })
+  const { data, error } = await supabase.from('menu_items').insert({
+    id: generateId(),
+    market_id: body.marketId,
+    name: body.name,
+    original_price: Number(body.originalPrice),
+    description: body.description || '',
+    is_available: true,
+  }).select().single()
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json({ success: true, item: data })
 }
 
 export async function DELETE(request: Request) {
   const { searchParams } = new URL(request.url)
   const id = searchParams.get('id')
-  updateDB((db) => {
-    db.menuItems = db.menuItems.filter((mi) => mi.id !== id)
-    db.discounts = db.discounts.filter((d) => d.menuItemId !== id)
-    return db
-  })
+  await supabase.from('discounts').delete().eq('menu_item_id', id)
+  await supabase.from('menu_items').delete().eq('id', id)
   return NextResponse.json({ success: true })
 }

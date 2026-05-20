@@ -1,6 +1,6 @@
 {
-  "name": "당장토스 - 전통시장 마감할인",
-  "short_name": "당장토스",
+  "name": "당장 - 전통시장 마감할인",
+  "short_name": "당장",
   "description": "전통시장 마감할인 음식을 지금 바로",
   "start_url": "/",
   "display": "standalone",

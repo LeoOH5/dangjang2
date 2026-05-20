@@ -13,7 +13,7 @@ export default function MyPage() {
 
       <div className="px-4 py-4 space-y-4">
         <div className="bg-gradient-to-r from-orange-500 to-amber-400 rounded-2xl p-5 text-white">
-          <p className="font-black text-lg">당장토스</p>
+          <p className="font-black text-lg">당장</p>
           <p className="text-orange-100 text-sm mt-1">전통시장 마감할인 플랫폼</p>
         </div>
 
@@ -48,7 +48,7 @@ export default function MyPage() {
           </div>
         </div>
 
-        <p className="text-center text-xs text-gray-300">당장토스 v1.0 · 전통시장 마감할인</p>
+        <p className="text-center text-xs text-gray-300">당장 v1.0 · 전통시장 마감할인</p>
       </div>
     </div>
   )

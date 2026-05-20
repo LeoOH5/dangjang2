@@ -1,47 +1,59 @@
 import { NextResponse } from 'next/server'
-import { getDB, updateDB } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
 import { generateId } from '@/lib/utils'
-import { Market } from '@/lib/types'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const category = searchParams.get('category')
-  const db = getDB()
-  let markets = db.markets
+
+  let query = supabase.from('markets').select('*')
   if (category && category !== '전체') {
-    markets = markets.filter((m) => m.category === category)
+    query = query.eq('category', category)
   }
-  const marketsWithDiscounts = markets.map((market) => {
-    const discounts = db.discounts.filter((d) => d.marketId === market.id && d.isActive)
-    const hasDiscount = discounts.length > 0
-    const maxDiscount = hasDiscount ? Math.max(...discounts.map((d) => d.discountPercent)) : 0
-    return { ...market, hasDiscount, maxDiscount }
+
+  const { data: markets, error } = await query
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  const { data: discounts } = await supabase
+    .from('discounts')
+    .select('market_id, discount_percent')
+    .eq('is_active', true)
+
+  const marketsWithDiscounts = (markets || []).map((m) => {
+    const md = (discounts || []).filter((d) => d.market_id === m.id)
+    const maxDiscount = md.length > 0 ? Math.max(...md.map((d) => d.discount_percent)) : 0
+    return { ...m, hasDiscount: md.length > 0, maxDiscount }
   })
+
   return NextResponse.json(marketsWithDiscounts)
 }
 
 export async function POST(request: Request) {
   const body = await request.json()
-  const db = updateDB((db) => {
-    const market: Market = {
-      id: generateId(),
-      name: body.name,
-      marketName: body.marketName,
-      category: body.category,
-      address: body.address,
-      phone: body.phone,
-      description: body.description || '',
-      ownerId: body.ownerId,
-      isOpen: true,
-      rating: 0,
-      orderCount: 0,
-      createdAt: new Date().toISOString(),
-    }
-    db.markets.push(market)
-    db.owners = db.owners.map((o) =>
-      o.id === body.ownerId ? { ...o, marketId: market.id } : o
-    )
-    return db
+  const { error } = await supabase.from('markets').insert({
+    id: generateId(),
+    name: body.name,
+    market_name: body.marketName,
+    category: body.category,
+    address: body.address,
+    phone: body.phone,
+    description: body.description || '',
+    owner_id: body.ownerId,
+    is_open: true,
+    rating: 0,
+    order_count: 0,
   })
-  return NextResponse.json({ success: true })
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  const { data: market } = await supabase
+    .from('markets')
+    .select('id')
+    .eq('owner_id', body.ownerId)
+    .single()
+
+  if (market) {
+    await supabase.from('owners').update({ market_id: market.id }).eq('id', body.ownerId)
+  }
+
+  return NextResponse.json({ success: true, marketId: market?.id })
 }

@@ -67,7 +67,7 @@ export default function OwnerLoginPage() {
           <div className="w-20 h-20 bg-orange-100 rounded-3xl flex items-center justify-center mx-auto mb-4">
             <Store size={40} className="text-orange-500" />
           </div>
-          <h2 className="text-xl font-black text-gray-900">당장토스 사장님</h2>
+          <h2 className="text-xl font-black text-gray-900">당장 사장님</h2>
           <p className="text-gray-400 text-sm mt-1">마감할인을 시작해보세요</p>
         </div>
 

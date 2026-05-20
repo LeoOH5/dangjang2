@@ -68,10 +68,9 @@ export default function OwnerStorePage() {
         body: JSON.stringify({ ...form, ownerId: owner!.id }),
       })
       if (res.ok) {
-        const db = await fetch(`/api/markets`).then((r) => r.json())
-        const newMarket = db.find((m: Market) => m.ownerId === owner!.id)
-        if (newMarket && owner) {
-          login({ ...owner, marketId: newMarket.id })
+        const data = await res.json()
+        if (data.marketId && owner) {
+          login({ ...owner, marketId: data.marketId })
         }
         toast.success('가게를 등록했어요! 🎉')
         router.replace('/owner')

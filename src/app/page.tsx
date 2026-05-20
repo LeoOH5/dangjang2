@@ -68,7 +68,7 @@ export default function HomePage() {
         <div className="flex items-center justify-between mb-3">
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xl font-black text-orange-500">당장토스</span>
+              <span className="text-xl font-black text-orange-500">당장</span>
               <span className="text-xs bg-orange-500 text-white px-1.5 py-0.5 rounded-full font-bold">마감할인</span>
             </div>
             <p className="text-xs text-gray-400 mt-0.5">전통시장 마감할인 음식을 지금 바로</p>
