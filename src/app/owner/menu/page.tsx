@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2, Check, X } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
 import { MenuItem } from '@/lib/types'
 import { formatPrice } from '@/lib/utils'
+import { getMenuItems, addMenuItem, deleteMenuItem } from '@/lib/api'
 import { toast } from 'sonner'
 
 export default function OwnerMenuPage() {
@@ -21,18 +22,14 @@ export default function OwnerMenuPage() {
   }, [owner])
 
   async function loadItems() {
-    const res = await fetch(`/api/menu-items?marketId=${owner!.marketId}`)
-    setItems(await res.json())
+    const data = await getMenuItems(owner!.marketId!)
+    setItems(data as MenuItem[])
   }
 
   async function handleAdd() {
     if (!form.name || !form.originalPrice) { toast.error('이름과 가격을 입력해주세요'); return }
     setSubmitting(true)
-    await fetch('/api/menu-items', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, marketId: owner!.marketId }),
-    })
+    await addMenuItem({ name: form.name, originalPrice: Number(form.originalPrice), description: form.description, marketId: owner!.marketId! })
     toast.success(`${form.name} 등록 완료!`)
     setForm({ name: '', originalPrice: '', description: '' })
     setAdding(false)
@@ -42,7 +39,7 @@ export default function OwnerMenuPage() {
 
   async function handleDelete(id: string, name: string) {
     if (!confirm(`"${name}"을(를) 삭제할까요?`)) return
-    await fetch(`/api/menu-items?id=${id}`, { method: 'DELETE' })
+    await deleteMenuItem(id)
     toast.success('삭제했어요')
     loadItems()
   }

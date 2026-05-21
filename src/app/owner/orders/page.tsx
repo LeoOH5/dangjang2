@@ -5,6 +5,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
 import { Order, OrderStatus } from '@/lib/types'
 import { formatPrice } from '@/lib/utils'
+import { getOrdersByMarket, updateOrderStatus } from '@/lib/api'
 import { toast } from 'sonner'
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; next?: OrderStatus; nextLabel?: string }> = {
@@ -30,19 +31,14 @@ export default function OwnerOrdersPage() {
   }, [owner])
 
   async function loadOrders() {
-    const res = await fetch(`/api/orders?marketId=${owner!.marketId}`)
-    setOrders(await res.json())
+    const data = await getOrdersByMarket(owner!.marketId!)
+    setOrders(data as Order[])
     setLoading(false)
   }
 
-  async function updateStatus(orderId: string, status: OrderStatus) {
-    await fetch(`/api/orders/${orderId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    })
-    const statusInfo = STATUS_CONFIG[status]
-    toast.success(statusInfo.label)
+  async function handleStatus(orderId: string, status: OrderStatus) {
+    await updateOrderStatus(orderId, status)
+    toast.success(STATUS_CONFIG[status].label)
     loadOrders()
   }
 
@@ -129,7 +125,7 @@ export default function OwnerOrdersPage() {
                 {config.next && (
                   <div className="px-4 pb-3">
                     <button
-                      onClick={() => updateStatus(order.id, config.next!)}
+                      onClick={() => handleStatus(order.id, config.next!)}
                       className="w-full bg-orange-500 text-white py-3 rounded-xl font-bold text-sm active:scale-[0.98] transition-transform"
                     >
                       {config.nextLabel}
@@ -140,7 +136,7 @@ export default function OwnerOrdersPage() {
                 {order.status !== 'cancelled' && order.status !== 'completed' && (
                   <div className="px-4 pb-3">
                     <button
-                      onClick={() => updateStatus(order.id, 'cancelled')}
+                      onClick={() => handleStatus(order.id, 'cancelled')}
                       className="w-full text-red-400 py-1 text-xs font-medium"
                     >
                       주문 취소

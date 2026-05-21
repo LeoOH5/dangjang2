@@ -5,6 +5,7 @@ import { ArrowLeft, Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { DiscountBadge } from '@/components/discount-badge'
 import { formatPrice } from '@/lib/utils'
+import { search as searchApi } from '@/lib/api'
 
 interface SearchResults {
   markets: Array<{
@@ -19,7 +20,7 @@ interface SearchResults {
     name: string
     originalPrice: number
     description: string
-    market: { id: string; name: string; marketName: string }
+    market: { id: string; name: string; marketName: string } | null
     discount: { discountPercent: number; discountedPrice: number } | null
   }>
 }
@@ -53,8 +54,7 @@ export default function SearchPage() {
 
   async function doSearch(q: string) {
     setLoading(true)
-    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`)
-    const data = await res.json()
+    const data = await searchApi(q)
     setResults(data)
     setLoading(false)
     if (q.trim()) {

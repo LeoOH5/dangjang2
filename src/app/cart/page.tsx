@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Plus, Minus, Trash2, ShoppingCart } from 'lucide-react'
 import { useCartStore } from '@/lib/cart-store'
 import { formatPrice } from '@/lib/utils'
+import { createOrder } from '@/lib/api'
 import { toast } from 'sonner'
 
 export default function CartPage() {
@@ -29,12 +30,9 @@ export default function CartPage() {
 
     setSubmitting(true)
     const marketId = marketIds[0]
-    const marketName = items[0].marketName
 
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      const order = await createOrder({
         marketId,
         items: items.map((i) => ({
           menuItemId: i.menuItemId,
@@ -46,14 +44,15 @@ export default function CartPage() {
         totalPrice: totalPrice(),
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
-      }),
-    })
-
-    const data = await res.json()
-    if (data.success) {
-      clearCart()
-      router.push(`/order/${data.order.id}`)
-    } else {
+      })
+      if (order) {
+        clearCart()
+        router.push(`/order/${order.id}`)
+      } else {
+        toast.error('주문에 실패했어요')
+        setSubmitting(false)
+      }
+    } catch {
       toast.error('주문에 실패했어요')
       setSubmitting(false)
     }

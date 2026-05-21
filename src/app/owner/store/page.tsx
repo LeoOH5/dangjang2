@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
 import { Market } from '@/lib/types'
+import { getMarket, updateMarket, createMarket } from '@/lib/api'
 import { toast } from 'sonner'
 
 const CATEGORIES = ['반찬', '과일', '분식', '채소', '수산', '떡', '육류', '기타']
@@ -26,9 +27,8 @@ export default function OwnerStorePage() {
   useEffect(() => {
     if (!owner) { router.replace('/owner/login'); return }
     if (owner.marketId) {
-      fetch(`/api/markets/${owner.marketId}`)
-        .then((r) => r.json())
-        .then((data) => {
+      getMarket(owner.marketId).then((data) => {
+        if (data) {
           setMarket(data.market)
           setForm({
             name: data.market.name,
@@ -38,7 +38,8 @@ export default function OwnerStorePage() {
             phone: data.market.phone,
             description: data.market.description,
           })
-        })
+        }
+      })
     } else {
       setForm((f) => ({ ...f, phone: owner.phone }))
     }
@@ -55,27 +56,14 @@ export default function OwnerStorePage() {
     }
     setLoading(true)
     if (market) {
-      await fetch(`/api/markets/${market.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      })
+      await updateMarket(market.id, form)
       toast.success('가게 정보를 수정했어요!')
     } else {
-      const res = await fetch('/api/markets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, ownerId: owner!.id }),
-      })
-      if (res.ok) {
-        const data = await res.json()
-        if (data.marketId && owner) {
-          login({ ...owner, marketId: data.marketId })
-        }
-        toast.success('가게를 등록했어요! 🎉')
-        router.replace('/owner')
-        return
-      }
+      const marketId = await createMarket({ ...form, ownerId: owner!.id })
+      if (owner) login({ ...owner, marketId })
+      toast.success('가게를 등록했어요! 🎉')
+      router.replace('/owner')
+      return
     }
     setLoading(false)
     router.replace('/owner')

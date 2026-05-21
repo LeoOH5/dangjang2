@@ -3,16 +3,15 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Tag, Trash2, Check, Clock } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
-import { MenuItem, Discount } from '@/lib/types'
+import { MenuItem } from '@/lib/types'
 import { formatPrice } from '@/lib/utils'
+import { getMenuItems, getDiscounts, setDiscount, deleteDiscount } from '@/lib/api'
 import { toast } from 'sonner'
 
 const DISCOUNT_OPTIONS = [10, 20, 30, 40, 50]
 const END_TIMES = ['17:00', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00']
 
-interface EnrichedDiscount extends Discount {
-  menuItem: MenuItem
-}
+type EnrichedDiscount = Awaited<ReturnType<typeof getDiscounts>>[number]
 
 export default function OwnerDiscountPage() {
   const router = useRouter()
@@ -28,30 +27,24 @@ export default function OwnerDiscountPage() {
   }, [owner])
 
   async function loadData() {
-    const [menuRes, discountRes] = await Promise.all([
-      fetch(`/api/menu-items?marketId=${owner!.marketId}`),
-      fetch(`/api/discounts?marketId=${owner!.marketId}`),
+    const [menuData, discountData] = await Promise.all([
+      getMenuItems(owner!.marketId!),
+      getDiscounts(owner!.marketId!),
     ])
-    const menuData = await menuRes.json()
-    const discountData = await discountRes.json()
-    setMenuItems(menuData)
+    setMenuItems(menuData as MenuItem[])
     setDiscounts(discountData)
   }
 
   async function handleSave() {
     if (!selectedItem) { toast.error('메뉴를 선택해주세요'); return }
-    await fetch('/api/discounts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, menuItemId: selectedItem.id, marketId: owner!.marketId }),
-    })
+    await setDiscount({ ...form, menuItemId: selectedItem.id, marketId: owner!.marketId! })
     toast.success(`${selectedItem.name} 할인 설정 완료!`)
     setSelectedItem(null)
     loadData()
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/discounts?id=${id}`, { method: 'DELETE' })
+    await deleteDiscount(id)
     toast.success('할인을 삭제했어요')
     loadData()
   }

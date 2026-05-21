@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Store } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
+import { loginOwner, registerOwner } from '@/lib/api'
 import { toast } from 'sonner'
 
 export default function OwnerLoginPage() {
@@ -17,17 +18,12 @@ export default function OwnerLoginPage() {
   async function handleLogin() {
     if (!phone || !pin) { toast.error('전화번호와 PIN을 입력해주세요'); return }
     setLoading(true)
-    const res = await fetch('/api/owner/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, pin }),
-    })
-    const data = await res.json()
-    if (res.ok) {
-      login(data.owner)
+    try {
+      const owner = await loginOwner(phone, pin)
+      login(owner)
       router.replace('/owner')
-    } else {
-      toast.error(data.error || '로그인 실패')
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : '로그인 실패')
     }
     setLoading(false)
   }
@@ -38,17 +34,12 @@ export default function OwnerLoginPage() {
       return
     }
     setLoading(true)
-    const res = await fetch('/api/owner/login', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, phone, pin }),
-    })
-    const data = await res.json()
-    if (res.ok) {
-      login(data.owner)
+    try {
+      const owner = await registerOwner(name, phone, pin)
+      login(owner)
       router.replace('/owner')
-    } else {
-      toast.error(data.error || '가입 실패')
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : '가입 실패')
     }
     setLoading(false)
   }

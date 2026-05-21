@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { Home, CheckCircle, Clock, Bell } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { Order } from '@/lib/types'
+import { getOrder } from '@/lib/api'
 
 const STATUS_LABELS: Record<string, { label: string; color: string; icon: string }> = {
   pending: { label: '주문 접수 중', color: 'text-orange-500', icon: '⏳' },
@@ -26,11 +27,8 @@ export default function OrderPage() {
   }, [id])
 
   async function fetchOrder() {
-    const res = await fetch(`/api/orders/${id}`)
-    if (res.ok) {
-      const data = await res.json()
-      setOrder(data)
-    }
+    const data = await getOrder(id)
+    if (data) setOrder(data as Order)
     setLoading(false)
   }
 

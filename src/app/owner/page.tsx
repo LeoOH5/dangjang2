@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Store, UtensilsCrossed, Tag, ClipboardList, LogOut, ChevronRight, Bell } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
-import { Order } from '@/lib/types'
+import { getOrdersByMarket } from '@/lib/api'
 
 export default function OwnerDashboard() {
   const router = useRouter()
@@ -16,11 +16,9 @@ export default function OwnerDashboard() {
     if (!owner) { router.replace('/owner/login'); return }
     if (owner.marketId) {
       setHasMarket(true)
-      fetch(`/api/orders?marketId=${owner.marketId}`)
-        .then((r) => r.json())
-        .then((orders: Order[]) => {
-          setPendingCount(orders.filter((o) => o.status === 'pending').length)
-        })
+      getOrdersByMarket(owner.marketId).then((orders) => {
+        setPendingCount(orders.filter((o) => o.status === 'pending').length)
+      })
     }
   }, [owner])
 

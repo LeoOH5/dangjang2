@@ -5,6 +5,7 @@ import { ArrowLeft, MapPin, Phone, Star, ShoppingBag, Clock, Plus, Minus, Shoppi
 import { DiscountBadge } from '@/components/discount-badge'
 import { formatPrice, getTimeRemaining, isUrgent } from '@/lib/utils'
 import { useCartStore } from '@/lib/cart-store'
+import { getMarket } from '@/lib/api'
 import { toast } from 'sonner'
 
 interface MenuItemWithDiscount {
@@ -47,13 +48,13 @@ export default function MarketPage() {
   const totalCount = useCartStore((s) => s.totalCount())
 
   useEffect(() => {
-    fetch(`/api/markets/${id}`)
-      .then((r) => r.json())
-      .then((data) => {
+    getMarket(id).then((data) => {
+      if (data) {
         setMarket(data.market)
         setMenuItems(data.menuItems)
-        setLoading(false)
-      })
+      }
+      setLoading(false)
+    })
   }, [id])
 
   function handleAdd(item: MenuItemWithDiscount) {
