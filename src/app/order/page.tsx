@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { Home, CheckCircle, Clock, Bell } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { Order } from '@/lib/types'
@@ -14,8 +14,8 @@ const STATUS_LABELS: Record<string, { label: string; color: string; icon: string
   cancelled: { label: '주문 취소됨', color: 'text-red-500', icon: '❌' },
 }
 
-export default function OrderPage() {
-  const { id } = useParams<{ id: string }>()
+function OrderPageInner() {
+  const id = useSearchParams().get('id') ?? ''
   const router = useRouter()
   const [order, setOrder] = useState<Order | null>(null)
   const [loading, setLoading] = useState(true)
@@ -144,5 +144,13 @@ export default function OrderPage() {
         </button>
       </div>
     </div>
+  )
+}
+
+export default function OrderPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
+      <OrderPageInner />
+    </Suspense>
   )
 }

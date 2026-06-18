@@ -196,19 +196,19 @@ function toOrderCamel(o: Record<string, unknown>) {
 // ── Owners ───────────────────────────────────────────────
 
 export async function loginOwner(phone: string, pin: string) {
-  const { data } = await db.from('owners').select('*').eq('phone', phone).eq('pin', pin).single()
-  if (!data) throw new Error('전화번호 또는 PIN이 틀렸습니다')
-  return { id: data.id, name: data.name, phone: data.phone, pin: data.pin, marketId: data.market_id }
+  // owners 테이블을 직접 노출하지 않도록 SECURITY DEFINER RPC로 검증 (PIN 해시 비교)
+  const { data, error } = await db.rpc('login_owner', { p_phone: phone, p_pin: pin })
+  const owner = Array.isArray(data) ? data[0] : data
+  if (error || !owner) throw new Error('전화번호 또는 PIN이 틀렸습니다')
+  return { id: owner.id, name: owner.name, phone: owner.phone, marketId: owner.market_id ?? undefined }
 }
 
 export async function registerOwner(name: string, phone: string, pin: string) {
-  const { data: existing } = await db.from('owners').select('id').eq('phone', phone).single()
-  if (existing) throw new Error('이미 등록된 전화번호입니다')
-  const { data } = await db.from('owners').insert({
-    id: generateId(), name, phone, pin,
-  }).select().single()
-  if (!data) throw new Error('가입 실패')
-  return { id: data.id, name: data.name, phone: data.phone, pin: data.pin, marketId: undefined as string | undefined }
+  const { data, error } = await db.rpc('register_owner', { p_name: name, p_phone: phone, p_pin: pin })
+  if (error) throw new Error(error.message || '가입 실패')
+  const owner = Array.isArray(data) ? data[0] : data
+  if (!owner) throw new Error('가입 실패')
+  return { id: owner.id, name: owner.name, phone: owner.phone, marketId: owner.market_id ?? undefined }
 }
 
 // ── Search ───────────────────────────────────────────────

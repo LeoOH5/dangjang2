@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { ArrowLeft, MapPin, Phone, Star, ShoppingBag, Clock, Plus, Minus, ShoppingCart } from 'lucide-react'
 import { DiscountBadge } from '@/components/discount-badge'
 import { formatPrice, getTimeRemaining, isUrgent } from '@/lib/utils'
@@ -37,8 +37,8 @@ interface MarketDetail {
   isOpen: boolean
 }
 
-export default function MarketPage() {
-  const { id } = useParams<{ id: string }>()
+function MarketPageInner() {
+  const id = useSearchParams().get('id') ?? ''
   const router = useRouter()
   const [market, setMarket] = useState<MarketDetail | null>(null)
   const [menuItems, setMenuItems] = useState<MenuItemWithDiscount[]>([])
@@ -208,5 +208,13 @@ export default function MarketPage() {
         </div>
       )}
     </div>
+  )
+}
+
+export default function MarketPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
+      <MarketPageInner />
+    </Suspense>
   )
 }

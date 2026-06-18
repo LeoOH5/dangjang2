@@ -47,7 +47,7 @@ export default function CartPage() {
       })
       if (order) {
         clearCart()
-        router.push(`/order/${order.id}`)
+        router.push(`/order?id=${order.id}`)
       } else {
         toast.error('주문에 실패했어요')
         setSubmitting(false)

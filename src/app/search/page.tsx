@@ -144,7 +144,7 @@ export default function SearchPage() {
                 <h2 className="font-bold text-gray-900 mb-3">가게 ({results.markets.length})</h2>
                 <div className="space-y-2">
                   {results.markets.map((m) => (
-                    <Link key={m.id} href={`/market/${m.id}`}>
+                    <Link key={m.id} href={`/market?id=${m.id}`}>
                       <div className="bg-white rounded-2xl p-4 flex items-center gap-3 border border-gray-100 active:scale-[0.98] transition-transform">
                         <span className="text-3xl">{categoryEmoji[m.category] || '🛒'}</span>
                         <div>
@@ -163,7 +163,7 @@ export default function SearchPage() {
                 <h2 className="font-bold text-gray-900 mb-3">메뉴 ({results.menuItems.length})</h2>
                 <div className="space-y-2">
                   {results.menuItems.map((item) => (
-                    <Link key={item.id} href={`/market/${item.market?.id}`}>
+                    <Link key={item.id} href={`/market?id=${item.market?.id}`}>
                       <div className="bg-white rounded-2xl p-4 flex items-center gap-3 border border-gray-100 active:scale-[0.98] transition-transform">
                         <div className="flex-1">
                           <div className="flex items-center gap-2">

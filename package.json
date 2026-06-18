@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "dev": "granite dev",
+    "build": "granite build",
+    "deploy": "ait deploy",
+    "next:dev": "next dev",
+    "next:build": "next build"
   },
   "dependencies": {
     "@apps-in-toss/web-framework": "^2.6.0",

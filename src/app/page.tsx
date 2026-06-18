@@ -69,7 +69,7 @@ export default function HomePage() {
                 const urgent = isUrgent(d.endTime)
                 const remaining = d.quantity - d.soldCount
                 return (
-                  <Link key={d.id} href={`/market/${d.market?.id}`}>
+                  <Link key={d.id} href={`/market?id=${d.market?.id}`}>
                     <div className={`bg-white rounded-2xl p-4 flex items-center gap-3 border ${urgent ? 'border-red-200' : 'border-gray-100'} active:scale-[0.98] transition-transform`}>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-900 text-sm truncate">{d.menuItem?.name}</p>
@@ -108,7 +108,7 @@ export default function HomePage() {
             </div>
             <div className="space-y-2">
               {rankingMarkets.map((market, idx) => (
-                <Link key={market.id} href={`/market/${market.id}`}>
+                <Link key={market.id} href={`/market?id=${market.id}`}>
                   <div className="bg-white rounded-2xl p-4 flex items-center gap-3 border border-gray-100 active:scale-[0.98] transition-transform">
                     <span className={`text-lg font-black w-7 text-center ${idx === 0 ? 'text-yellow-500' : idx === 1 ? 'text-gray-400' : idx === 2 ? 'text-amber-600' : 'text-gray-300'}`}>{idx + 1}</span>
                     <div className="flex-1">

@@ -16,7 +16,7 @@ export function BottomNav() {
   const pathname = usePathname()
   const totalCount = useCartStore((s) => s.totalCount())
 
-  if (pathname.startsWith('/owner') || pathname.startsWith('/order/')) return null
+  if (pathname.startsWith('/owner') || pathname === '/order') return null
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 safe-bottom">

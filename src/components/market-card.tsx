@@ -29,7 +29,7 @@ export function MarketCard(props: MarketCardProps) {
   }
 
   return (
-    <Link href={`/market/${props.id}`}>
+    <Link href={`/market?id=${props.id}`}>
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden active:scale-[0.98] transition-transform shadow-sm">
         <div className="h-36 bg-gradient-to-br from-orange-100 to-amber-50 flex items-center justify-center relative">
           <span className="text-6xl">{categoryEmoji[props.category] || '🛒'}</span>

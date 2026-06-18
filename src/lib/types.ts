@@ -64,14 +64,5 @@ export interface Owner {
   id: string
   name: string
   phone: string
-  pin: string
   marketId?: string
-}
-
-export interface DB {
-  markets: Market[]
-  menuItems: MenuItem[]
-  discounts: Discount[]
-  orders: Order[]
-  owners: Owner[]
 }
