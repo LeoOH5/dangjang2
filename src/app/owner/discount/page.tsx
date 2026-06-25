@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Tag, Trash2, Check, Clock } from 'lucide-react'
+import { Tag, Trash2, Check, Clock } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import { useOwnerStore } from '@/lib/owner-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { MenuItem } from '@/lib/types'
 import { formatPrice } from '@/lib/utils'
 import { getMenuItems, getDiscounts, setDiscount, deleteDiscount } from '@/lib/api'
@@ -16,15 +18,17 @@ type EnrichedDiscount = Awaited<ReturnType<typeof getDiscounts>>[number]
 export default function OwnerDiscountPage() {
   const router = useRouter()
   const { owner } = useOwnerStore()
+  const hydrated = useHydrated()
   const [menuItems, setMenuItems] = useState<MenuItem[]>([])
   const [discounts, setDiscounts] = useState<EnrichedDiscount[]>([])
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null)
   const [form, setForm] = useState({ discountPercent: 30, endTime: '19:00', quantity: 5 })
 
   useEffect(() => {
+    if (!hydrated) return
     if (!owner?.marketId) { router.replace('/owner'); return }
     loadData()
-  }, [owner])
+  }, [owner, hydrated])
 
   async function loadData() {
     const [menuData, discountData] = await Promise.all([
@@ -49,16 +53,16 @@ export default function OwnerDiscountPage() {
     loadData()
   }
 
-  if (!owner) return null
+  if (!hydrated || !owner) return null
 
   const discountedItemIds = new Set(discounts.map((d) => d.menuItemId))
   const availableItems = menuItems.filter((m) => !discountedItemIds.has(m.id))
 
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
-      <div className="bg-white px-4 pt-12 pb-4 sticky top-0 z-40 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-4 sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()}><ArrowLeft size={22} className="text-gray-700" /></button>
+          <BackButton onClick={() => router.back()} />
           <h1 className="text-lg font-bold">할인 설정</h1>
         </div>
       </div>
@@ -84,13 +88,13 @@ export default function OwnerDiscountPage() {
                       </p>
                       <div className="flex items-center gap-3 mt-1">
                         <div className="flex items-center gap-1">
-                          <Clock size={12} className="text-gray-400" />
-                          <span className="text-xs text-gray-400">{d.endTime} 마감</span>
+                          <Clock size={12} className="text-gray-600" />
+                          <span className="text-xs text-gray-600">{d.endTime} 마감</span>
                         </div>
-                        <span className="text-xs text-gray-400">남은 수량: {d.quantity - d.soldCount}개</span>
+                        <span className="text-xs text-gray-600">남은 수량: {d.quantity - d.soldCount}개</span>
                       </div>
                     </div>
-                    <button onClick={() => handleDelete(d.id)} className="p-2 text-gray-300 active:text-red-500">
+                    <button onClick={() => handleDelete(d.id)} className="p-2 text-gray-500 active:text-red-500">
                       <Trash2 size={18} />
                     </button>
                   </div>
@@ -104,7 +108,7 @@ export default function OwnerDiscountPage() {
         <section>
           <h2 className="font-bold text-gray-900 mb-3">새 할인 추가</h2>
           {availableItems.length === 0 ? (
-            <div className="bg-gray-100 rounded-2xl p-6 text-center text-gray-400">
+            <div className="bg-gray-100 rounded-2xl p-6 text-center text-gray-600">
               <Tag size={32} className="mx-auto mb-2 opacity-40" />
               <p className="text-sm">할인 추가할 수 있는 메뉴가 없어요</p>
               <p className="text-xs mt-1">메뉴를 먼저 등록하거나 기존 할인을 삭제해주세요</p>
@@ -125,7 +129,7 @@ export default function OwnerDiscountPage() {
                       }`}
                     >
                       <span className="font-medium text-gray-900">{item.name}</span>
-                      <span className="text-gray-400 text-sm ml-2">{formatPrice(item.originalPrice)}</span>
+                      <span className="text-gray-600 text-sm ml-2">{formatPrice(item.originalPrice)}</span>
                     </button>
                   ))}
                 </div>
@@ -190,7 +194,7 @@ export default function OwnerDiscountPage() {
                   >
                     +
                   </button>
-                  <span className="text-sm text-gray-400">개</span>
+                  <span className="text-sm text-gray-600">개</span>
                 </div>
               </div>
 

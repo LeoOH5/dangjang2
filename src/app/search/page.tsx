@@ -1,7 +1,8 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import Link from 'next/link'
 import { DiscountBadge } from '@/components/discount-badge'
 import { formatPrice } from '@/lib/utils'
@@ -77,13 +78,11 @@ export default function SearchPage() {
   return (
     <div className="bg-gray-50 min-h-screen pb-nav">
       {/* Header */}
-      <div className="bg-white px-4 pt-12 pb-3 sticky top-0 z-40 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-3 sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()}>
-            <ArrowLeft size={22} className="text-gray-700" />
-          </button>
+          <BackButton onClick={() => router.back()} />
           <div className="flex-1 flex items-center gap-2 bg-gray-100 rounded-xl px-4 py-2.5">
-            <Search size={16} className="text-gray-400 shrink-0" />
+            <Search size={16} className="text-gray-600 shrink-0" />
             <input
               ref={inputRef}
               value={query}
@@ -93,7 +92,7 @@ export default function SearchPage() {
             />
             {query && (
               <button onClick={() => setQuery('')}>
-                <X size={16} className="text-gray-400" />
+                <X size={16} className="text-gray-600" />
               </button>
             )}
           </div>
@@ -111,7 +110,7 @@ export default function SearchPage() {
                   setRecents([])
                   localStorage.removeItem(RECENT_KEY)
                 }}
-                className="text-xs text-gray-400"
+                className="text-xs text-gray-600"
               >
                 전체 삭제
               </button>
@@ -121,7 +120,7 @@ export default function SearchPage() {
                 <div key={term} className="flex items-center gap-1 bg-white border border-gray-200 rounded-full px-3 py-1.5">
                   <button onClick={() => setQuery(term)} className="text-sm text-gray-700">{term}</button>
                   <button onClick={() => clearRecent(term)}>
-                    <X size={12} className="text-gray-400" />
+                    <X size={12} className="text-gray-600" />
                   </button>
                 </div>
               ))}
@@ -149,7 +148,7 @@ export default function SearchPage() {
                         <span className="text-3xl">{categoryEmoji[m.category] || '🛒'}</span>
                         <div>
                           <p className="font-semibold text-gray-900 text-sm">{m.name}</p>
-                          <p className="text-xs text-gray-400">{m.marketName} · {m.category}</p>
+                          <p className="text-xs text-gray-600">{m.marketName} · {m.category}</p>
                         </div>
                       </div>
                     </Link>
@@ -170,11 +169,11 @@ export default function SearchPage() {
                             <p className="font-semibold text-gray-900 text-sm">{item.name}</p>
                             {item.discount && <DiscountBadge percent={item.discount.discountPercent} size="sm" />}
                           </div>
-                          <p className="text-xs text-gray-400">{item.market?.name} · {item.market?.marketName}</p>
+                          <p className="text-xs text-gray-600">{item.market?.name} · {item.market?.marketName}</p>
                           <div className="flex items-center gap-2 mt-1">
                             {item.discount ? (
                               <>
-                                <span className="text-xs text-gray-400 line-through">{formatPrice(item.originalPrice)}</span>
+                                <span className="text-xs text-gray-600 line-through">{formatPrice(item.originalPrice)}</span>
                                 <span className="text-sm font-bold text-orange-500">{formatPrice(item.discount.discountedPrice)}</span>
                               </>
                             ) : (
@@ -190,7 +189,7 @@ export default function SearchPage() {
             )}
 
             {results.markets.length === 0 && results.menuItems.length === 0 && (
-              <div className="text-center py-16 text-gray-400">
+              <div className="text-center py-16 text-gray-600">
                 <p className="text-4xl mb-2">🔍</p>
                 <p className="font-medium text-gray-500">"{query}" 검색 결과가 없어요</p>
                 <p className="text-sm mt-1">다른 키워드로 검색해보세요</p>
@@ -201,7 +200,7 @@ export default function SearchPage() {
 
         {/* Empty state */}
         {!query && recents.length === 0 && (
-          <div className="text-center py-16 text-gray-400">
+          <div className="text-center py-16 text-gray-600">
             <p className="text-4xl mb-2">🔍</p>
             <p className="text-sm">원하는 음식이나 가게를 검색해보세요</p>
           </div>

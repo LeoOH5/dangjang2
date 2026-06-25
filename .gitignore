@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python cache
+__pycache__/
+*.pyc
+
+# 내부 문서/노트 — 공개 저장소에는 README 만 (지시: README 외 .md 비공개)
+/AGENTS.md
+/CLAUDE.md
+/TODO.md
+/작업일지-*.md
+/토스로그인-적용가이드.md

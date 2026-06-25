@@ -1,8 +1,22 @@
 'use client'
 import { db } from './supabase-browser'
-import { generateId, generateTicketNumber } from './utils'
+import { useOwnerStore } from './owner-store'
 
-// ── Markets ──────────────────────────────────────────────
+// 사장님 인증 토큰 (zustand 스토어에서 직접 읽음 — 페이지 코드 변경 최소화)
+function ownerToken(): string {
+  const t = useOwnerStore.getState().owner?.token
+  if (!t) throw new Error('로그인이 필요해요. 다시 로그인해주세요.')
+  return t
+}
+
+// RPC 호출 + 에러 표면화
+async function rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await db.rpc(fn, args)
+  if (error) throw new Error(error.message || '요청에 실패했어요')
+  return data as T
+}
+
+// ── Markets (읽기: 공개 SELECT) ──────────────────────────
 
 export async function getMarkets(category?: string) {
   let query = db.from('markets').select('*')
@@ -57,30 +71,27 @@ export async function getMarket(id: string) {
   }
 }
 
+// ── Markets (쓰기: 인증 RPC) ─────────────────────────────
+
 export async function updateMarket(id: string, data: Record<string, unknown>) {
-  const updates: Record<string, unknown> = {}
-  if (data.name !== undefined) updates.name = data.name
-  if (data.marketName !== undefined) updates.market_name = data.marketName
-  if (data.category !== undefined) updates.category = data.category
-  if (data.address !== undefined) updates.address = data.address
-  if (data.phone !== undefined) updates.phone = data.phone
-  if (data.description !== undefined) updates.description = data.description
-  if (data.isOpen !== undefined) updates.is_open = data.isOpen
-  await db.from('markets').update(updates).eq('id', id)
+  await rpc('owner_update_market', {
+    p_token: ownerToken(), p_market_id: id,
+    p_name: data.name ?? null, p_market_name: data.marketName ?? null,
+    p_category: data.category ?? null, p_address: data.address ?? null,
+    p_phone: data.phone ?? null, p_description: data.description ?? null,
+    p_is_open: data.isOpen ?? null,
+  })
 }
 
 export async function createMarket(data: {
   name: string; marketName: string; category: string
   address: string; phone: string; description: string; ownerId: string
 }) {
-  const id = generateId()
-  await db.from('markets').insert({
-    id, name: data.name, market_name: data.marketName, category: data.category,
-    address: data.address, phone: data.phone, description: data.description,
-    owner_id: data.ownerId, is_open: true, rating: 0, order_count: 0,
+  return await rpc<string>('owner_create_market', {
+    p_token: ownerToken(), p_name: data.name, p_market_name: data.marketName,
+    p_category: data.category, p_address: data.address, p_phone: data.phone,
+    p_description: data.description,
   })
-  await db.from('owners').update({ market_id: id }).eq('id', data.ownerId)
-  return id
 }
 
 // ── Menu Items ───────────────────────────────────────────
@@ -97,16 +108,15 @@ export async function getMenuItems(marketId: string) {
 export async function addMenuItem(data: {
   marketId: string; name: string; originalPrice: number; description: string
 }) {
-  const { data: item } = await db.from('menu_items').insert({
-    id: generateId(), market_id: data.marketId, name: data.name,
-    original_price: data.originalPrice, description: data.description, is_available: true,
-  }).select().single()
-  return item
+  const id = await rpc<string>('owner_add_menu_item', {
+    p_token: ownerToken(), p_market_id: data.marketId, p_name: data.name,
+    p_original_price: data.originalPrice, p_description: data.description,
+  })
+  return { id }
 }
 
 export async function deleteMenuItem(id: string) {
-  await db.from('discounts').delete().eq('menu_item_id', id)
-  await db.from('menu_items').delete().eq('id', id)
+  await rpc('owner_delete_menu_item', { p_token: ownerToken(), p_id: id })
 }
 
 // ── Discounts ────────────────────────────────────────────
@@ -132,20 +142,14 @@ export async function setDiscount(data: {
   menuItemId: string; marketId: string; discountPercent: number
   endTime: string; quantity: number
 }) {
-  const { data: menuItem } = await db
-    .from('menu_items').select('original_price').eq('id', data.menuItemId).single()
-  if (!menuItem) throw new Error('Menu item not found')
-  const discountedPrice = Math.round(menuItem.original_price * (1 - data.discountPercent / 100))
-  await db.from('discounts').delete().eq('menu_item_id', data.menuItemId)
-  await db.from('discounts').insert({
-    id: generateId(), menu_item_id: data.menuItemId, market_id: data.marketId,
-    discount_percent: data.discountPercent, discounted_price: discountedPrice,
-    end_time: data.endTime, quantity: data.quantity, sold_count: 0, is_active: true,
+  await rpc('owner_set_discount', {
+    p_token: ownerToken(), p_menu_item_id: data.menuItemId, p_market_id: data.marketId,
+    p_discount_percent: data.discountPercent, p_end_time: data.endTime, p_quantity: data.quantity,
   })
 }
 
 export async function deleteDiscount(id: string) {
-  await db.from('discounts').delete().eq('id', id)
+  await rpc('owner_delete_discount', { p_token: ownerToken(), p_id: id })
 }
 
 // ── Orders ───────────────────────────────────────────────
@@ -154,33 +158,27 @@ export async function createOrder(data: {
   marketId: string; items: unknown[]; totalPrice: number
   customerName: string; customerPhone: string
 }) {
-  const { data: market } = await db
-    .from('markets').select('name').eq('id', data.marketId).single()
-  const { data: order } = await db.from('orders').insert({
-    id: generateId(), ticket_number: generateTicketNumber(),
-    market_id: data.marketId, market_name: market?.name || '',
-    items: data.items, total_price: data.totalPrice,
-    customer_name: data.customerName, customer_phone: data.customerPhone, status: 'pending',
-  }).select().single()
-  await db.from('markets')
-    .update({ order_count: (await db.from('markets').select('order_count').eq('id', data.marketId).single()).data?.order_count + 1 })
-    .eq('id', data.marketId)
-  return order ? toOrderCamel(order) : null
+  const rows = await rpc<Array<{ id: string; ticket_number: string; status: string }>>('create_order', {
+    p_market_id: data.marketId, p_items: data.items, p_total_price: data.totalPrice,
+    p_customer_name: data.customerName, p_customer_phone: data.customerPhone,
+  })
+  const r = Array.isArray(rows) ? rows[0] : rows
+  return r ? { id: r.id, ticketNumber: r.ticket_number, status: r.status } : null
 }
 
 export async function getOrder(id: string) {
-  const { data } = await db.from('orders').select('*').eq('id', id).single()
-  return data ? toOrderCamel(data) : null
+  const rows = await rpc<Record<string, unknown>[]>('get_order', { p_id: id })
+  const o = Array.isArray(rows) ? rows[0] : rows
+  return o ? toOrderCamel(o) : null
 }
 
 export async function updateOrderStatus(id: string, status: string) {
-  await db.from('orders').update({ status }).eq('id', id)
+  await rpc('owner_update_order_status', { p_token: ownerToken(), p_order_id: id, p_status: status })
 }
 
-export async function getOrdersByMarket(marketId: string) {
-  const { data } = await db.from('orders').select('*')
-    .eq('market_id', marketId).order('created_at', { ascending: false })
-  return (data || []).map(toOrderCamel)
+export async function getOrdersByMarket(_marketId: string) {
+  const rows = await rpc<Record<string, unknown>[]>('owner_get_orders', { p_token: ownerToken() })
+  return (rows || []).map(toOrderCamel)
 }
 
 function toOrderCamel(o: Record<string, unknown>) {
@@ -193,14 +191,13 @@ function toOrderCamel(o: Record<string, unknown>) {
   }
 }
 
-// ── Owners ───────────────────────────────────────────────
+// ── Owners (로그인/가입 RPC) ─────────────────────────────
 
 export async function loginOwner(phone: string, pin: string) {
-  // owners 테이블을 직접 노출하지 않도록 SECURITY DEFINER RPC로 검증 (PIN 해시 비교)
   const { data, error } = await db.rpc('login_owner', { p_phone: phone, p_pin: pin })
   const owner = Array.isArray(data) ? data[0] : data
   if (error || !owner) throw new Error('전화번호 또는 PIN이 틀렸습니다')
-  return { id: owner.id, name: owner.name, phone: owner.phone, marketId: owner.market_id ?? undefined }
+  return { id: owner.id, name: owner.name, phone: owner.phone, marketId: owner.market_id ?? undefined, token: owner.token }
 }
 
 export async function registerOwner(name: string, phone: string, pin: string) {
@@ -208,28 +205,59 @@ export async function registerOwner(name: string, phone: string, pin: string) {
   if (error) throw new Error(error.message || '가입 실패')
   const owner = Array.isArray(data) ? data[0] : data
   if (!owner) throw new Error('가입 실패')
-  return { id: owner.id, name: owner.name, phone: owner.phone, marketId: owner.market_id ?? undefined }
+  return { id: owner.id, name: owner.name, phone: owner.phone, marketId: owner.market_id ?? undefined, token: owner.token }
 }
 
-// ── Search ───────────────────────────────────────────────
+// ── Owner Applications (입점 신청) ────────────────────────
+
+export async function submitOwnerApplication(data: {
+  shopName: string; contact: string; tossUserKey?: string
+}) {
+  const { error } = await db.from('owner_applications').insert({
+    shop_name: data.shopName,
+    contact: data.contact,
+    toss_user_key: data.tossUserKey ?? null,
+    status: 'pending',
+  })
+  if (error) throw new Error(error.message || '신청에 실패했어요')
+}
+
+// ── Search (인젝션 방지 RPC) ─────────────────────────────
 
 export async function search(q: string) {
   if (!q.trim()) return { markets: [], menuItems: [] }
-  const [marketsRes, menuRes] = await Promise.all([
-    db.from('markets').select('*').or(`name.ilike.%${q}%,market_name.ilike.%${q}%,category.ilike.%${q}%`),
-    db.from('menu_items').select('*, markets(*), discounts(*)').or(`name.ilike.%${q}%,description.ilike.%${q}%`).eq('is_available', true),
+
+  const [marketRows, menuRows] = await Promise.all([
+    rpc<Record<string, unknown>[]>('search_markets', { p_q: q }),
+    rpc<Record<string, unknown>[]>('search_menu_items', { p_q: q }),
   ])
-  const markets = (marketsRes.data || []).map((m) => ({
-    id: m.id, name: m.name, marketName: m.market_name, category: m.category, rating: m.rating,
+
+  const markets = (marketRows || []).map((m) => ({
+    id: m.id as string, name: m.name as string, marketName: m.market_name as string,
+    category: m.category as string, rating: m.rating as number,
   }))
-  const menuItems = (menuRes.data || []).map((item) => {
-    const disc = Array.isArray(item.discounts)
-      ? item.discounts.find((d: Record<string, unknown>) => d.is_active) || null : null
+
+  // 메뉴는 가게/할인 정보를 공개 읽기로 조합
+  const menuItems = menuRows || []
+  const marketIds = [...new Set(menuItems.map((i) => i.market_id as string))]
+  const menuIds = menuItems.map((i) => i.id as string)
+  const [{ data: mkts }, { data: discs }] = await Promise.all([
+    marketIds.length ? db.from('markets').select('id, name, market_name').in('id', marketIds) : Promise.resolve({ data: [] }),
+    menuIds.length ? db.from('discounts').select('*').in('menu_item_id', menuIds).eq('is_active', true) : Promise.resolve({ data: [] }),
+  ])
+  const marketById = new Map((mkts || []).map((m) => [m.id, m]))
+  const discByMenu = new Map((discs || []).map((d) => [d.menu_item_id, d]))
+
+  const menuItemsOut = menuItems.map((item) => {
+    const mk = marketById.get(item.market_id as string)
+    const disc = discByMenu.get(item.id as string)
     return {
-      id: item.id, name: item.name, originalPrice: item.original_price, description: item.description,
-      market: item.markets ? { id: item.markets.id, name: item.markets.name, marketName: item.markets.market_name } : null,
+      id: item.id as string, name: item.name as string,
+      originalPrice: item.original_price as number, description: item.description as string,
+      market: mk ? { id: mk.id, name: mk.name, marketName: mk.market_name } : null,
       discount: disc ? { discountPercent: disc.discount_percent, discountedPrice: disc.discounted_price } : null,
     }
   })
-  return { markets, menuItems }
+
+  return { markets, menuItems: menuItemsOut }
 }

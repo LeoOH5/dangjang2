@@ -122,14 +122,23 @@
     @apply border-border outline-ring/50;
     -webkit-tap-highlight-color: transparent;
   }
+  /* 접근성: 기본 글씨 한 단계 크게(17px) + 넉넉한 줄간격. 모든 rem 크기가 함께 커짐. */
+  html {
+    @apply font-sans;
+    font-size: 17px;
+  }
   body {
     @apply bg-background text-foreground;
     background: #f8f8f8;
     max-width: 480px;
     margin: 0 auto;
+    line-height: 1.55;
+    text-rendering: optimizeLegibility;
   }
-  html {
-    @apply font-sans;
+  /* 터치 영역 최소 보장 유틸 (어르신·누구나 누르기 쉽게) */
+  .tap {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -138,5 +147,21 @@
 }
 
 .pb-nav {
-  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 상단 안전영역(노치/상태바) 대응 헤더 패딩.
+   웹/노치 없음: 3rem(기존 pt-12와 동일). 노치 기기(viewport-fit=cover): 안전영역 + 0.75rem. */
+.pt-safe-top {
+  padding-top: max(3rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
+}
+
+/* 주문완료 히어로 배너용(조금 더 여유). */
+.pt-safe-hero {
+  padding-top: max(4rem, calc(env(safe-area-inset-top, 0px) + 1.5rem));
+}
+
+/* 시장 상세의 떠 있는 뒤로가기 버튼 위치. */
+.top-safe {
+  top: max(3rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
 }

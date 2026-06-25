@@ -49,8 +49,8 @@ export function MarketCard(props: MarketCardProps) {
             <div>
               <p className="font-bold text-gray-900 text-sm">{props.name}</p>
               <div className="flex items-center gap-1 mt-0.5">
-                <MapPin size={11} className="text-gray-400" />
-                <span className="text-gray-400 text-xs">{props.marketName}</span>
+                <MapPin size={11} className="text-gray-600" />
+                <span className="text-gray-600 text-xs">{props.marketName}</span>
               </div>
             </div>
           </div>
@@ -60,8 +60,8 @@ export function MarketCard(props: MarketCardProps) {
               <span className="text-xs font-semibold text-gray-700">{props.rating || '신규'}</span>
             </div>
             <div className="flex items-center gap-0.5">
-              <ShoppingBag size={12} className="text-gray-400" />
-              <span className="text-xs text-gray-400">{props.orderCount.toLocaleString()}건</span>
+              <ShoppingBag size={12} className="text-gray-600" />
+              <span className="text-xs text-gray-600">{props.orderCount.toLocaleString()}건</span>
             </div>
           </div>
         </div>

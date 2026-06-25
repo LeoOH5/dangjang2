@@ -1,8 +1,8 @@
-// 라이브 Supabase에 대해 앱의 모든 데이터 기능을 lib/api.ts와 동일하게 검증
+// 라이브 Supabase 검증: 기능(RPC) + 보안(직접 접근 차단/인젝션 방지)
+// 사용: security-hardening.sql 적용 후 `node scripts/test_api.mjs`
 import { createClient } from '@supabase/supabase-js'
 import { readFileSync } from 'fs'
 
-// .env.local 로드
 const env = Object.fromEntries(
   readFileSync(new URL('../.env.local', import.meta.url), 'utf8')
     .split('\n').filter(l => l.includes('=') && !l.trim().startsWith('#'))
@@ -12,103 +12,103 @@ const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_A
 
 let pass = 0, fail = 0
 const ok = (n, c, extra = '') => { (c ? pass++ : fail++); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${extra ? '  → ' + extra : ''}`) }
-const rid = () => Math.random().toString(36).slice(2, 10)
-
-// 동일 헬퍼
-const genId = () => rid() + rid()
-const genTicket = () => 'A' + Math.floor(100 + Math.random() * 900)
 
 async function run() {
-  console.log('=== 1. 카탈로그 읽기 ===')
+  // 사전 점검: 마이그레이션 적용 여부
+  const probe = await db.rpc('search_markets', { p_q: '반찬' })
+  if (probe.error && /does not exist|schema cache/i.test(probe.error.message)) {
+    console.log('\n⚠️  security-hardening.sql 이 아직 적용되지 않았어요.')
+    console.log('   Supabase SQL 에디터에서 supabase/migrations/security-hardening.sql 을 실행한 뒤 다시 돌려주세요.\n')
+    { process.exitCode = 2; return }
+  }
+
+  console.log('=== 1. 카탈로그 읽기 (공개 SELECT) ===')
   const { data: markets } = await db.from('markets').select('*')
-  ok('getMarkets: 시장 목록', (markets?.length ?? 0) >= 3, `${markets?.length}개`)
-
+  ok('getMarkets', (markets?.length ?? 0) >= 3, `${markets?.length}개`)
   const { data: discs } = await db.from('discounts').select('*, menu_items(*), markets(*)').eq('is_active', true)
-  ok('getDiscounts: 할인+조인', (discs?.length ?? 0) >= 1 && !!discs?.[0]?.menu_items && !!discs?.[0]?.markets,
-    `${discs?.length}건, 조인 ${discs?.[0]?.menu_items?.name}/${discs?.[0]?.markets?.name}`)
+  ok('getDiscounts 조인', (discs?.length ?? 0) >= 1 && !!discs?.[0]?.menu_items)
 
-  const { data: detail } = await db.from('markets').select('*').eq('id', 'm1').single()
-  ok('getMarket: 단건 상세', detail?.id === 'm1', detail?.name)
+  console.log('\n=== 2. 검색 (RPC, 인젝션 방지) ===')
+  ok('search_markets', (probe.data?.length ?? 0) >= 1, `${probe.data?.length}건`)
+  const { data: si } = await db.rpc('search_menu_items', { p_q: '떡볶이' })
+  ok('search_menu_items', (si?.length ?? 0) >= 1, `${si?.length}건`)
+  const { data: inj } = await db.rpc('search_markets', { p_q: 'zzz,id.not.is.null' })
+  ok('🔒 검색 인젝션 차단', (inj?.length ?? 0) === 0, `반환 ${inj?.length ?? 0}건(0이어야 함)`)
 
-  const { data: items } = await db.from('menu_items').select('*').eq('market_id', 'm1').eq('is_available', true)
-  ok('getMenuItems: 메뉴', (items?.length ?? 0) >= 1, `${items?.length}개`)
-
-  console.log('\n=== 2. 검색 ===')
-  const { data: sm } = await db.from('markets').select('*').or('name.ilike.%반찬%,market_name.ilike.%반찬%,category.ilike.%반찬%')
-  ok('search: 시장 검색', (sm?.length ?? 0) >= 1, `${sm?.length}건`)
-  const { data: si } = await db.from('menu_items').select('*, markets(*), discounts(*)').or('name.ilike.%떡볶이%,description.ilike.%떡볶이%').eq('is_available', true)
-  ok('search: 메뉴 검색', (si?.length ?? 0) >= 1, `${si?.length}건`)
-
-  console.log('\n=== 3. 사장님 인증(RPC) ===')
+  console.log('\n=== 3. 사장님 로그인 + 토큰 ===')
   const { data: login } = await db.rpc('login_owner', { p_phone: '010-1234-5678', p_pin: '1234' })
   const owner = Array.isArray(login) ? login[0] : login
-  ok('loginOwner: 올바른 PIN', owner?.id === 'o1', `${owner?.name}, market=${owner?.market_id}`)
-  ok('loginOwner: PIN 노출 안됨', owner && owner.pin_hash === undefined && owner.pin === undefined)
+  ok('login_owner + 토큰 발급', owner?.id === 'o1' && !!owner?.token, owner?.token ? '토큰 OK' : '토큰 없음')
+  ok('login_owner: PIN 노출 안됨', owner && owner.pin_hash === undefined)
+  const token = owner?.token
+  const { data: bad } = await db.rpc('login_owner', { p_phone: '010-1234-5678', p_pin: '9999' })
+  ok('login_owner: 틀린 PIN 거부', (Array.isArray(bad) ? bad.length : bad) ? false : true)
 
-  const { data: badLogin } = await db.rpc('login_owner', { p_phone: '010-1234-5678', p_pin: '9999' })
-  ok('loginOwner: 틀린 PIN 거부', (Array.isArray(badLogin) ? badLogin.length : badLogin) ? false : true)
+  console.log('\n=== 4. 🔒 직접 접근 차단 (RLS) ===')
+  const { data: leakOwners } = await db.from('owners').select('*')
+  ok('owners 직접조회 차단', (leakOwners?.length ?? 0) === 0)
+  const { data: leakOrders } = await db.from('orders').select('*')
+  ok('orders 직접조회 차단(PII)', (leakOrders?.length ?? 0) === 0, `노출 ${leakOrders?.length ?? 0}행`)
+  const { error: wMarket } = await db.from('markets').update({ name: 'HACK' }).eq('id', 'm1')
+  const { data: chk } = await db.from('markets').select('name').eq('id', 'm1').single()
+  ok('markets 직접수정 차단', chk?.name !== 'HACK', wMarket ? '거부' : `현재명=${chk?.name}`)
+  const { error: iOrder, data: iOrderData } = await db.from('orders').insert({
+    id: 'hack' + Date.now(), ticket_number: 'X-000', market_id: 'm1', market_name: 'x',
+    items: [], total_price: 0, customer_name: 'x', customer_phone: 'x', status: 'pending',
+  }).select()
+  ok('orders 직접삽입 차단', !!iOrder || (iOrderData?.length ?? 0) === 0)
+  const { error: iDisc } = await db.from('discounts').insert({
+    id: 'hd' + Date.now(), menu_item_id: 'mi1', market_id: 'm1', discount_percent: 99,
+    discounted_price: 1, end_time: '23:59', quantity: 1, sold_count: 0, is_active: true,
+  }).select()
+  const { data: dchk } = await db.from('discounts').select('discount_percent').eq('menu_item_id', 'mi1').eq('discount_percent', 99)
+  ok('discounts 직접삽입 차단', (dchk?.length ?? 0) === 0)
+  const { error: sess } = await db.rpc('_new_session', { p_owner_id: 'o1' })
+  ok('_new_session 익명호출 차단', !!sess, sess?.message?.slice(0, 40))
 
-  const newPhone = '010-' + Math.floor(1000 + Math.random() * 9000) + '-' + Math.floor(1000 + Math.random() * 9000)
-  const { data: reg, error: regErr } = await db.rpc('register_owner', { p_name: '테스트사장', p_phone: newPhone, p_pin: '4321' })
-  const newOwner = Array.isArray(reg) ? reg[0] : reg
-  ok('registerOwner: 신규 가입', !regErr && !!newOwner?.id, regErr?.message || newOwner?.id)
-  // 가입이 실제로 성공했을 때만 후속 검증 (가짜 통과 방지)
-  const { data: reLogin } = await db.rpc('login_owner', { p_phone: newPhone, p_pin: '4321' })
-  const reLoginOwner = Array.isArray(reLogin) ? reLogin[0] : reLogin
-  ok('registerOwner: 가입 후 로그인', !!newOwner?.id && reLoginOwner?.id === newOwner?.id)
-  const { error: dupErr } = await db.rpc('register_owner', { p_name: 'X', p_phone: newPhone, p_pin: '0000' })
-  ok('registerOwner: 중복 전화번호 거부', !!newOwner?.id && /등록된 전화번호/.test(dupErr?.message || ''), dupErr?.message)
-
-  console.log('\n=== 4. 보안: owners 직접 접근 차단 ===')
-  const { data: leak } = await db.from('owners').select('*')
-  ok('owners 테이블 직접 조회 차단(RLS)', (leak?.length ?? 0) === 0, `노출 행=${leak?.length ?? 0}`)
-
-  console.log('\n=== 5. 주문 흐름 ===')
-  const orderId = genId()
-  const { data: order, error: ordErr } = await db.from('orders').insert({
-    id: orderId, ticket_number: genTicket(), market_id: 'm1', market_name: '할매손 반찬가게',
-    items: [{ menuItemName: '잡채', quantity: 2, discountedPrice: 5600 }],
-    total_price: 11200, customer_name: '홍길동', customer_phone: '010-0000-0000', status: 'pending',
-  }).select().single()
-  ok('createOrder: 주문 생성', !ordErr && order?.id === orderId, order?.ticket_number)
-
-  const { data: got } = await db.from('orders').select('*').eq('id', orderId).single()
-  ok('getOrder: 주문 조회', got?.id === orderId, got?.status)
-
-  await db.from('orders').update({ status: 'ready' }).eq('id', orderId)
-  const { data: upd } = await db.from('orders').select('status').eq('id', orderId).single()
-  ok('updateOrderStatus: 상태 변경', upd?.status === 'ready')
-
-  const { data: byMarket } = await db.from('orders').select('*').eq('market_id', 'm1').order('created_at', { ascending: false })
-  ok('getOrdersByMarket: 가게 주문목록', (byMarket?.length ?? 0) >= 1, `${byMarket?.length}건`)
-
-  console.log('\n=== 6. 사장님 메뉴/할인 관리 ===')
-  const miId = genId()
-  const { data: mi, error: miErr } = await db.from('menu_items').insert({
-    id: miId, market_id: 'm1', name: '테스트메뉴', original_price: 7000, description: 'test', is_available: true,
-  }).select().single()
-  ok('addMenuItem: 메뉴 추가', !miErr && mi?.id === miId)
-
-  const dId = genId()
-  const { error: setErr } = await db.from('discounts').insert({
-    id: dId, menu_item_id: miId, market_id: 'm1', discount_percent: 25,
-    discounted_price: 5250, end_time: '21:00', quantity: 4, sold_count: 0, is_active: true,
+  console.log('\n=== 5. 주문 흐름 (RPC) ===')
+  const { data: created, error: cErr } = await db.rpc('create_order', {
+    p_market_id: 'm1', p_items: [{ menuItemName: '잡채', quantity: 2, discountedPrice: 5600 }],
+    p_total_price: 11200, p_customer_name: '홍길동', p_customer_phone: '010-0000-0000',
   })
-  ok('setDiscount: 할인 설정', !setErr)
+  const co = Array.isArray(created) ? created[0] : created
+  ok('create_order', !cErr && !!co?.id, cErr?.message || `id=${co?.id?.slice(0, 8)}.. ticket=${co?.ticket_number}`)
+  const orderId = co?.id
+  ok('주문 ID 추측불가(16바이트hex)', !!orderId && /^[0-9a-f]{32}$/.test(orderId))
+  const { data: got } = await db.rpc('get_order', { p_id: orderId })
+  ok('get_order(정확한 id)', (Array.isArray(got) ? got[0] : got)?.id === orderId)
 
-  await db.from('discounts').delete().eq('id', dId)
-  await db.from('menu_items').delete().eq('id', miId)
+  console.log('\n=== 6. 사장님 주문/메뉴/할인 (토큰 RPC) ===')
+  const { data: myOrders } = await db.rpc('owner_get_orders', { p_token: token })
+  ok('owner_get_orders', (myOrders?.length ?? 0) >= 1, `${myOrders?.length}건`)
+  const { error: noTok } = await db.rpc('owner_get_orders', { p_token: 'INVALID' })
+  ok('🔒 잘못된 토큰 거부', !!noTok)
+  const { error: stErr } = await db.rpc('owner_update_order_status', { p_token: token, p_order_id: orderId, p_status: 'ready' })
+  const { data: stChk } = await db.rpc('get_order', { p_id: orderId })
+  ok('owner_update_order_status', !stErr && (Array.isArray(stChk) ? stChk[0] : stChk)?.status === 'ready')
+
+  const { data: miId, error: miErr } = await db.rpc('owner_add_menu_item', {
+    p_token: token, p_market_id: 'm1', p_name: '테스트메뉴', p_original_price: 7000, p_description: 't',
+  })
+  ok('owner_add_menu_item', !miErr && !!miId)
+  const { error: setErr } = await db.rpc('owner_set_discount', {
+    p_token: token, p_menu_item_id: miId, p_market_id: 'm1', p_discount_percent: 25, p_end_time: '21:00', p_quantity: 4,
+  })
+  ok('owner_set_discount', !setErr)
+  await db.rpc('owner_delete_menu_item', { p_token: token, p_id: miId }) // 할인은 cascade 삭제
   const { data: gone } = await db.from('menu_items').select('id').eq('id', miId)
-  ok('deleteMenuItem/Discount: 정리', (gone?.length ?? 0) === 0)
+  ok('owner_delete_menu_item', (gone?.length ?? 0) === 0)
 
-  console.log('\n=== 7. 가게 정보 수정 ===')
-  const { error: updMErr } = await db.from('markets').update({ description: '수정테스트 ' + rid() }).eq('id', 'm1')
-  ok('updateMarket: 가게 수정', !updMErr)
+  // 다른 가게(m2) 메뉴를 o1 토큰으로 건드릴 수 있나?
+  const { error: crossErr } = await db.rpc('owner_set_discount', {
+    p_token: token, p_menu_item_id: 'mi4', p_market_id: 'm2', p_discount_percent: 90, p_end_time: '21:00', p_quantity: 1,
+  })
+  ok('🔒 타 가게 권한 침범 차단', !!crossErr, crossErr?.message?.slice(0, 30))
 
-  // 테스트 주문 정리
-  await db.from('orders').delete().eq('id', orderId)
+  // 테스트 주문 취소(삭제는 anon 불가 → 상태만 정리)
+  await db.rpc('owner_update_order_status', { p_token: token, p_order_id: orderId, p_status: 'cancelled' })
 
   console.log(`\n================  결과: ${pass} PASS / ${fail} FAIL  ================`)
-  process.exit(fail ? 1 : 0)
+  { process.exitCode = fail ? 1 : 0; return }
 }
-run().catch(e => { console.error('스크립트 오류:', e); process.exit(1) })
+run().catch(e => { console.error('스크립트 오류:', e); process.exitCode = 1 })

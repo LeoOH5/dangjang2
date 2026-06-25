@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Home, Search, ShoppingCart, User } from 'lucide-react'
 import { useCartStore } from '@/lib/cart-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { cn } from '@/lib/utils'
 
 const navItems = [
@@ -14,6 +15,7 @@ const navItems = [
 
 export function BottomNav() {
   const pathname = usePathname()
+  const hydrated = useHydrated()
   const totalCount = useCartStore((s) => s.totalCount())
 
   if (pathname.startsWith('/owner') || pathname === '/order') return null
@@ -28,19 +30,19 @@ export function BottomNav() {
               key={href}
               href={href}
               className={cn(
-                'flex-1 flex flex-col items-center justify-center py-3 gap-0.5 relative',
-                isActive ? 'text-orange-500' : 'text-gray-400'
+                'flex-1 flex flex-col items-center justify-center py-2.5 gap-1 relative',
+                isActive ? 'text-orange-500' : 'text-gray-600'
               )}
             >
               <div className="relative">
-                <Icon size={22} strokeWidth={isActive ? 2.5 : 1.5} />
-                {href === '/cart' && totalCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                <Icon size={26} strokeWidth={isActive ? 2.5 : 2} />
+                {href === '/cart' && hydrated && totalCount > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
                     {totalCount}
                   </span>
                 )}
               </div>
-              <span className={cn('text-[11px]', isActive ? 'font-semibold' : 'font-normal')}>
+              <span className={cn('text-sm', isActive ? 'font-bold' : 'font-medium')}>
                 {label}
               </span>
             </Link>

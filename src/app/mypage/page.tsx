@@ -1,13 +1,13 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { Store, ChevronRight, Info } from 'lucide-react'
+import { Store, ChevronRight, Info, FileText, Shield, Headphones } from 'lucide-react'
 
 export default function MyPage() {
   const router = useRouter()
 
   return (
     <div className="min-h-screen bg-gray-50 pb-nav">
-      <div className="bg-white px-4 pt-12 pb-4 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-4 border-b border-gray-100">
         <h1 className="text-lg font-bold">마이</h1>
       </div>
 
@@ -27,18 +27,18 @@ export default function MyPage() {
             </div>
             <div className="flex-1 text-left">
               <p className="font-bold text-gray-900">사장님 로그인</p>
-              <p className="text-xs text-gray-400">가게를 등록하고 할인을 설정하세요</p>
+              <p className="text-xs text-gray-600">가게를 등록하고 할인을 설정하세요</p>
             </div>
-            <ChevronRight size={18} className="text-gray-300" />
+            <ChevronRight size={18} className="text-gray-500" />
           </button>
         </div>
 
         <div className="bg-white rounded-2xl border border-gray-100 p-4">
           <div className="flex items-start gap-3">
-            <Info size={18} className="text-gray-400 shrink-0 mt-0.5" />
+            <Info size={18} className="text-gray-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-gray-700 text-sm">이용 안내</p>
-              <ul className="text-xs text-gray-400 mt-2 space-y-1 leading-relaxed">
+              <ul className="text-xs text-gray-600 mt-2 space-y-1 leading-relaxed">
                 <li>• 포장 주문 후 가게에서 번호표를 보여주세요</li>
                 <li>• 결제는 가게에서 직접 진행됩니다 (현금/카드)</li>
                 <li>• 마감할인 상품은 수량이 한정되어 있어요</li>
@@ -48,7 +48,25 @@ export default function MyPage() {
           </div>
         </div>
 
-        <p className="text-center text-xs text-gray-300">당장 v1.0 · 전통시장 마감할인</p>
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
+          {[
+            { icon: FileText, label: '이용약관', href: '/terms' },
+            { icon: Shield, label: '개인정보처리방침', href: '/privacy' },
+            { icon: Headphones, label: '고객센터', href: '/support' },
+          ].map(({ icon: Icon, label, href }) => (
+            <button
+              key={href}
+              onClick={() => router.push(href)}
+              className="w-full flex items-center gap-3 px-4 py-3.5 active:bg-gray-50"
+            >
+              <Icon size={18} className="text-gray-600" />
+              <span className="flex-1 text-left text-sm font-medium text-gray-700">{label}</span>
+              <ChevronRight size={16} className="text-gray-500" />
+            </button>
+          ))}
+        </div>
+
+        <p className="text-center text-xs text-gray-500">당장 v1.0 · 전통시장 마감할인</p>
       </div>
     </div>
   )

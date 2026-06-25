@@ -1,18 +1,39 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Plus, Minus, Trash2, ShoppingCart } from 'lucide-react'
+import { Plus, Minus, Trash2, ShoppingCart } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import { useCartStore } from '@/lib/cart-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { formatPrice } from '@/lib/utils'
 import { createOrder } from '@/lib/api'
+import { customerLoginWithToss } from '@/lib/toss-auth'
 import { toast } from 'sonner'
 
 export default function CartPage() {
   const router = useRouter()
-  const { items, updateQuantity, removeItem, clearCart, totalPrice } = useCartStore()
+  const { items: rawItems, updateQuantity, removeItem, clearCart, totalPrice } = useCartStore()
+  const hydrated = useHydrated()
+  const items = hydrated ? rawItems : []
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  const [nameFromToss, setNameFromToss] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  // 토스 안에서는 토스 로그인으로 이름을 자동 입력(개인정보 최소수집 + 본인확인).
+  // 토스 밖이거나 복호화 키 미설정/실패 시엔 그냥 수동 입력으로 둔다.
+  useEffect(() => {
+    let alive = true
+    customerLoginWithToss()
+      .then((r) => {
+        if (alive && r?.name) {
+          setCustomerName(r.name)
+          setNameFromToss(true)
+        }
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   const marketGroups = items.reduce<Record<string, typeof items>>((acc, item) => {
     if (!acc[item.marketId]) acc[item.marketId] = []
@@ -61,13 +82,13 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col">
-        <div className="bg-white px-4 pt-12 pb-4 border-b border-gray-100">
+        <div className="bg-white px-4 pt-safe-top pb-4 border-b border-gray-100">
           <div className="flex items-center gap-3">
-            <button onClick={() => router.back()}><ArrowLeft size={22} className="text-gray-700" /></button>
+            <BackButton onClick={() => router.back()} />
             <h1 className="text-lg font-bold">장바구니</h1>
           </div>
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center text-gray-400">
+        <div className="flex-1 flex flex-col items-center justify-center text-gray-600">
           <ShoppingCart size={48} className="mb-3 opacity-30" />
           <p className="font-medium text-gray-500">장바구니가 비었어요</p>
           <p className="text-sm mt-1">마음에 드는 음식을 담아보세요</p>
@@ -84,9 +105,9 @@ export default function CartPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-40">
-      <div className="bg-white px-4 pt-12 pb-4 sticky top-0 z-40 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-4 sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()}><ArrowLeft size={22} className="text-gray-700" /></button>
+          <BackButton onClick={() => router.back()} />
           <h1 className="text-lg font-bold">장바구니</h1>
           <span className="text-orange-500 font-bold text-sm">({items.length})</span>
         </div>
@@ -112,7 +133,7 @@ export default function CartPage() {
                     <div className="flex-1">
                       <p className="font-medium text-gray-900 text-sm">{item.menuItemName}</p>
                       {item.discountPercent > 0 && (
-                        <p className="text-xs text-gray-400 line-through">{formatPrice(item.originalPrice)}</p>
+                        <p className="text-xs text-gray-600 line-through">{formatPrice(item.originalPrice)}</p>
                       )}
                       <p className="text-orange-500 font-bold text-sm mt-0.5">
                         {formatPrice(item.discountedPrice)} × {item.quantity}
@@ -122,22 +143,25 @@ export default function CartPage() {
                     <div className="flex items-center gap-2 ml-3">
                       <button
                         onClick={() => updateQuantity(item.menuItemId, item.quantity - 1)}
-                        className="w-7 h-7 border border-gray-300 rounded-full flex items-center justify-center active:scale-90"
+                        aria-label="수량 줄이기"
+                        className="w-10 h-10 border-2 border-gray-300 rounded-full flex items-center justify-center active:scale-90"
                       >
-                        <Minus size={13} />
+                        <Minus size={18} />
                       </button>
-                      <span className="w-5 text-center font-bold text-sm">{item.quantity}</span>
+                      <span className="w-8 text-center font-bold text-lg">{item.quantity}</span>
                       <button
                         onClick={() => updateQuantity(item.menuItemId, item.quantity + 1)}
-                        className="w-7 h-7 bg-orange-500 text-white rounded-full flex items-center justify-center active:scale-90"
+                        aria-label="수량 늘리기"
+                        className="w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center active:scale-90"
                       >
-                        <Plus size={13} />
+                        <Plus size={18} />
                       </button>
                       <button
                         onClick={() => removeItem(item.menuItemId)}
-                        className="ml-1 text-gray-300 active:scale-90"
+                        aria-label="삭제"
+                        className="ml-1 w-10 h-10 flex items-center justify-center text-gray-500 active:scale-90"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={20} />
                       </button>
                     </div>
                   </div>
@@ -152,10 +176,13 @@ export default function CartPage() {
           <h3 className="font-bold text-gray-900 mb-3">주문자 정보</h3>
           <div className="space-y-3">
             <div>
-              <label className="text-xs font-medium text-gray-500 block mb-1">이름</label>
+              <label className="text-xs font-medium text-gray-500 block mb-1">
+                이름
+                {nameFromToss && <span className="ml-1 text-orange-500">· 토스 계정에서 불러왔어요</span>}
+              </label>
               <input
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                onChange={(e) => { setCustomerName(e.target.value); setNameFromToss(false) }}
                 placeholder="홍길동"
                 className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-orange-400"
               />
@@ -179,7 +206,7 @@ export default function CartPage() {
             <span className="font-bold text-gray-900">총 결제금액</span>
             <span className="text-xl font-black text-orange-500">{formatPrice(totalPrice())}</span>
           </div>
-          <p className="text-xs text-gray-400 mt-1">가게에서 직접 결제 (현금/카드)</p>
+          <p className="text-xs text-gray-600 mt-1">가게에서 직접 결제 (현금/카드)</p>
         </div>
       </div>
 

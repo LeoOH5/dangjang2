@@ -16,7 +16,8 @@ export default defineConfig({
   outdir: 'out',
   brand: {
     displayName: '당장',
-    // TODO: 토스 정적 호스팅 또는 공개 URL로 교체 필요 (로컬 경로 불가)
+    // TODO: 콘솔에 public/store/icon.png(600×600) 업로드 후 받은 공개 URL로 교체.
+    //       (로컬 경로 불가 — 자세한 절차는 토스로그인-적용가이드.md 1번 참고)
     icon: 'https://static.toss.im/appsintoss/placeholder/dangjang-icon.png',
     primaryColor: '#FF6B2B',
   },

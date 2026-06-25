@@ -4,15 +4,18 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Store, UtensilsCrossed, Tag, ClipboardList, LogOut, ChevronRight, Bell } from 'lucide-react'
 import { useOwnerStore } from '@/lib/owner-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { getOrdersByMarket } from '@/lib/api'
 
 export default function OwnerDashboard() {
   const router = useRouter()
   const { owner, logout } = useOwnerStore()
+  const hydrated = useHydrated()
   const [pendingCount, setPendingCount] = useState(0)
   const [hasMarket, setHasMarket] = useState(false)
 
   useEffect(() => {
+    if (!hydrated) return
     if (!owner) { router.replace('/owner/login'); return }
     if (owner.marketId) {
       setHasMarket(true)
@@ -20,9 +23,9 @@ export default function OwnerDashboard() {
         setPendingCount(orders.filter((o) => o.status === 'pending').length)
       })
     }
-  }, [owner])
+  }, [owner, hydrated])
 
-  if (!owner) return null
+  if (!hydrated || !owner) return null
 
   const menuItems = [
     {
@@ -97,7 +100,7 @@ export default function OwnerDashboard() {
               </div>
               <div className="flex-1">
                 <p className={`font-bold text-base ${highlight ? 'text-orange-600' : 'text-gray-900'}`}>{label}</p>
-                <p className="text-gray-400 text-sm mt-0.5">{desc}</p>
+                <p className="text-gray-600 text-sm mt-0.5">{desc}</p>
               </div>
               <div className="flex items-center gap-2">
                 {badge && (
@@ -105,14 +108,14 @@ export default function OwnerDashboard() {
                     {badge}
                   </span>
                 )}
-                <ChevronRight size={18} className="text-gray-300" />
+                <ChevronRight size={18} className="text-gray-500" />
               </div>
             </div>
           </Link>
         ))}
 
         <div className="mt-4 border-t border-gray-200 pt-4">
-          <Link href="/" className="text-center block text-sm text-gray-400">
+          <Link href="/" className="text-center block text-sm text-gray-600">
             소비자 화면으로 돌아가기
           </Link>
         </div>

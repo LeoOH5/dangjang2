@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import { useOwnerStore } from '@/lib/owner-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { Market } from '@/lib/types'
 import { getMarket, updateMarket, createMarket } from '@/lib/api'
 import { toast } from 'sonner'
@@ -13,6 +15,7 @@ const MARKETS = ['광장시장', '남대문시장', '통인시장', '노량진�
 export default function OwnerStorePage() {
   const router = useRouter()
   const { owner, login } = useOwnerStore()
+  const hydrated = useHydrated()
   const [market, setMarket] = useState<Market | null>(null)
   const [form, setForm] = useState({
     name: '',
@@ -25,6 +28,7 @@ export default function OwnerStorePage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
+    if (!hydrated) return
     if (!owner) { router.replace('/owner/login'); return }
     if (owner.marketId) {
       getMarket(owner.marketId).then((data) => {
@@ -43,7 +47,7 @@ export default function OwnerStorePage() {
     } else {
       setForm((f) => ({ ...f, phone: owner.phone }))
     }
-  }, [owner])
+  }, [owner, hydrated])
 
   function update(key: string, value: string) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -69,13 +73,13 @@ export default function OwnerStorePage() {
     router.replace('/owner')
   }
 
-  if (!owner) return null
+  if (!hydrated || !owner) return null
 
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
-      <div className="bg-white px-4 pt-12 pb-4 sticky top-0 z-40 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-4 sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()}><ArrowLeft size={22} className="text-gray-700" /></button>
+          <BackButton onClick={() => router.back()} />
           <h1 className="text-lg font-bold">{market ? '가게 정보 수정' : '가게 등록'}</h1>
         </div>
       </div>

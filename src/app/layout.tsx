@@ -13,6 +13,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: 'cover', // 노치/상태바 안전영역(env(safe-area-inset-*)) 활성화
+  colorScheme: 'light', // 앱인토스: 라이트 테마만 허용
   themeColor: '#FF6B2B',
 }
 

@@ -27,9 +27,14 @@ function OrderPageInner() {
   }, [id])
 
   async function fetchOrder() {
-    const data = await getOrder(id)
-    if (data) setOrder(data as Order)
-    setLoading(false)
+    try {
+      const data = await getOrder(id)
+      if (data) setOrder(data as Order)
+    } catch {
+      // 네트워크 오류 시 기존 표시 유지 (자동 새로고침으로 복구)
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (loading) {
@@ -43,14 +48,28 @@ function OrderPageInner() {
     )
   }
 
-  if (!order) return null
+  if (!order) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-8 text-center">
+        <p className="text-5xl mb-3">🧾</p>
+        <p className="font-bold text-gray-700">주문을 찾을 수 없어요</p>
+        <p className="text-sm text-gray-600 mt-1">잘못된 주문번호이거나 만료되었어요</p>
+        <button
+          onClick={() => router.push('/')}
+          className="mt-6 bg-orange-500 text-white px-6 py-3 rounded-2xl font-bold active:scale-[0.98] transition-transform"
+        >
+          홈으로 가기
+        </button>
+      </div>
+    )
+  }
 
-  const statusInfo = STATUS_LABELS[order.status]
+  const statusInfo = STATUS_LABELS[order.status] ?? STATUS_LABELS.pending
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top success banner */}
-      <div className="bg-gradient-to-b from-orange-500 to-orange-400 px-4 pt-16 pb-8 text-white text-center">
+      <div className="bg-gradient-to-b from-orange-500 to-orange-400 px-4 pt-safe-hero pb-8 text-white text-center">
         <CheckCircle size={48} className="mx-auto mb-3 opacity-90" />
         <h1 className="text-2xl font-black">주문 완료!</h1>
         <p className="text-orange-100 text-sm mt-1">가게에서 준비가 되면 알려드려요</p>
@@ -59,7 +78,7 @@ function OrderPageInner() {
       <div className="px-4 -mt-4 space-y-4 pb-8">
         {/* Ticket */}
         <div className="bg-white rounded-3xl shadow-lg p-6 text-center border-2 border-orange-100">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-2">번호표</p>
+          <p className="text-xs text-gray-600 font-medium uppercase tracking-widest mb-2">번호표</p>
           <div className="text-7xl font-black text-orange-500 my-3 tracking-wider">
             {order.ticketNumber}
           </div>
@@ -103,7 +122,7 @@ function OrderPageInner() {
               <div key={idx} className="px-4 py-3 flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-gray-900">{item.menuItemName}</p>
-                  <p className="text-xs text-gray-400">× {item.quantity}</p>
+                  <p className="text-xs text-gray-600">× {item.quantity}</p>
                 </div>
                 <p className="font-bold text-gray-900 text-sm">{formatPrice(item.discountedPrice * item.quantity)}</p>
               </div>
@@ -120,17 +139,17 @@ function OrderPageInner() {
           <p className="font-bold text-gray-900 text-sm mb-2">주문자 정보</p>
           <div className="space-y-1">
             <div className="flex justify-between">
-              <span className="text-xs text-gray-400">이름</span>
+              <span className="text-xs text-gray-600">이름</span>
               <span className="text-xs text-gray-700 font-medium">{order.customerName}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-xs text-gray-400">연락처</span>
+              <span className="text-xs text-gray-600">연락처</span>
               <span className="text-xs text-gray-700 font-medium">{order.customerPhone}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-1 text-gray-400">
+        <div className="flex items-center justify-center gap-1 text-gray-600">
           <Clock size={12} />
           <span className="text-xs">5초마다 자동 새로고침</span>
         </div>

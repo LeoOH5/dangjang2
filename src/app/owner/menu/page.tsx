@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Plus, Trash2, Check, X } from 'lucide-react'
+import { Plus, Trash2, Check, X } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import { useOwnerStore } from '@/lib/owner-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { MenuItem } from '@/lib/types'
 import { formatPrice } from '@/lib/utils'
 import { getMenuItems, addMenuItem, deleteMenuItem } from '@/lib/api'
@@ -11,15 +13,17 @@ import { toast } from 'sonner'
 export default function OwnerMenuPage() {
   const router = useRouter()
   const { owner } = useOwnerStore()
+  const hydrated = useHydrated()
   const [items, setItems] = useState<MenuItem[]>([])
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState({ name: '', originalPrice: '', description: '' })
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
+    if (!hydrated) return
     if (!owner?.marketId) { router.replace('/owner'); return }
     loadItems()
-  }, [owner])
+  }, [owner, hydrated])
 
   async function loadItems() {
     const data = await getMenuItems(owner!.marketId!)
@@ -44,14 +48,14 @@ export default function OwnerMenuPage() {
     loadItems()
   }
 
-  if (!owner) return null
+  if (!hydrated || !owner) return null
 
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
-      <div className="bg-white px-4 pt-12 pb-4 sticky top-0 z-40 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-4 sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => router.back()}><ArrowLeft size={22} className="text-gray-700" /></button>
+            <BackButton onClick={() => router.back()} />
             <h1 className="text-lg font-bold">메뉴 관리</h1>
           </div>
           <button
@@ -107,7 +111,7 @@ export default function OwnerMenuPage() {
         )}
 
         {items.length === 0 && !adding ? (
-          <div className="text-center py-16 text-gray-400">
+          <div className="text-center py-16 text-gray-600">
             <p className="text-4xl mb-2">🍽️</p>
             <p className="font-medium text-gray-500">등록된 메뉴가 없어요</p>
             <p className="text-sm mt-1">위의 추가 버튼을 눌러 메뉴를 등록하세요</p>
@@ -122,7 +126,7 @@ export default function OwnerMenuPage() {
               </div>
               <button
                 onClick={() => handleDelete(item.id, item.name)}
-                className="p-2 text-gray-300 active:text-red-500 transition-colors"
+                className="p-2 text-gray-500 active:text-red-500 transition-colors"
               >
                 <Trash2 size={20} />
               </button>

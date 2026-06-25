@@ -65,4 +65,5 @@ export interface Owner {
   name: string
   phone: string
   marketId?: string
+  token?: string // 서버 세션 토큰 (사장님 쓰기 RPC 인증용)
 }

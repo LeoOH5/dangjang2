@@ -1,10 +1,12 @@
 'use client'
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { ArrowLeft, MapPin, Phone, Star, ShoppingBag, Clock, Plus, Minus, ShoppingCart } from 'lucide-react'
+import { MapPin, Phone, Star, ShoppingBag, Clock, Plus, Minus, ShoppingCart } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import { DiscountBadge } from '@/components/discount-badge'
 import { formatPrice, getTimeRemaining, isUrgent } from '@/lib/utils'
 import { useCartStore } from '@/lib/cart-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { getMarket } from '@/lib/api'
 import { toast } from 'sonner'
 
@@ -44,17 +46,22 @@ function MarketPageInner() {
   const [menuItems, setMenuItems] = useState<MenuItemWithDiscount[]>([])
   const [loading, setLoading] = useState(true)
   const addItem = useCartStore((s) => s.addItem)
-  const cartItems = useCartStore((s) => s.items)
-  const totalCount = useCartStore((s) => s.totalCount())
+  const rawCartItems = useCartStore((s) => s.items)
+  const rawTotalCount = useCartStore((s) => s.totalCount())
+  const hydrated = useHydrated()
+  const cartItems = hydrated ? rawCartItems : []
+  const totalCount = hydrated ? rawTotalCount : 0
 
   useEffect(() => {
-    getMarket(id).then((data) => {
-      if (data) {
-        setMarket(data.market)
-        setMenuItems(data.menuItems)
-      }
-      setLoading(false)
-    })
+    getMarket(id)
+      .then((data) => {
+        if (data) {
+          setMarket(data.market)
+          setMenuItems(data.menuItems)
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [id])
 
   function handleAdd(item: MenuItemWithDiscount) {
@@ -83,7 +90,21 @@ function MarketPageInner() {
     )
   }
 
-  if (!market) return null
+  if (!market) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-8 text-center">
+        <p className="text-5xl mb-3">🔍</p>
+        <p className="font-bold text-gray-700">가게를 찾을 수 없어요</p>
+        <p className="text-sm text-gray-600 mt-1">사라졌거나 잘못된 주소예요</p>
+        <button
+          onClick={() => router.push('/')}
+          className="mt-6 bg-orange-500 text-white px-6 py-3 rounded-2xl font-bold active:scale-[0.98] transition-transform"
+        >
+          홈으로 가기
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="pb-nav bg-gray-50 min-h-screen">
@@ -94,12 +115,11 @@ function MarketPageInner() {
             {market.category === '반찬' ? '🍱' : market.category === '과일' ? '🍎' : market.category === '분식' ? '🍢' : '🛒'}
           </span>
         </div>
-        <button
+        <BackButton
           onClick={() => router.back()}
-          className="absolute top-12 left-4 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-sm"
-        >
-          <ArrowLeft size={18} className="text-gray-700" />
-        </button>
+          iconSize={18}
+          className="absolute top-safe left-4 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-sm"
+        />
       </div>
 
       {/* Market Info */}
@@ -108,8 +128,8 @@ function MarketPageInner() {
           <div>
             <h1 className="text-xl font-black text-gray-900">{market.name}</h1>
             <div className="flex items-center gap-1 mt-1">
-              <MapPin size={12} className="text-gray-400" />
-              <span className="text-xs text-gray-400">{market.marketName}</span>
+              <MapPin size={12} className="text-gray-600" />
+              <span className="text-xs text-gray-600">{market.marketName}</span>
             </div>
           </div>
           <span className={`text-sm font-bold px-2 py-1 rounded-full ${market.isOpen ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'}`}>
@@ -123,11 +143,11 @@ function MarketPageInner() {
             <span className="text-sm font-semibold">{market.rating || '신규'}</span>
           </div>
           <div className="flex items-center gap-1">
-            <ShoppingBag size={14} className="text-gray-400" />
+            <ShoppingBag size={14} className="text-gray-600" />
             <span className="text-sm text-gray-500">{market.orderCount}건</span>
           </div>
           <div className="flex items-center gap-1">
-            <Phone size={14} className="text-gray-400" />
+            <Phone size={14} className="text-gray-600" />
             <span className="text-sm text-gray-500">{market.phone}</span>
           </div>
         </div>
@@ -155,20 +175,20 @@ function MarketPageInner() {
                         <DiscountBadge percent={item.discount.discountPercent} size="sm" urgent={urgent} />
                       )}
                     </div>
-                    <p className="text-sm text-gray-400 mt-0.5">{item.description}</p>
+                    <p className="text-sm text-gray-600 mt-0.5">{item.description}</p>
                     <div className="flex items-center gap-2 mt-2 flex-wrap">
                       {item.discount ? (
                         <>
-                          <span className="text-sm text-gray-400 line-through">{formatPrice(item.originalPrice)}</span>
+                          <span className="text-sm text-gray-600 line-through">{formatPrice(item.originalPrice)}</span>
                           <span className="font-bold text-orange-500">{formatPrice(item.discount.discountedPrice)}</span>
                           <div className="flex items-center gap-1">
-                            <Clock size={12} className={urgent ? 'text-red-400' : 'text-gray-400'} />
-                            <span className={`text-xs ${urgent ? 'text-red-500 font-semibold' : 'text-gray-400'}`}>
+                            <Clock size={12} className={urgent ? 'text-red-400' : 'text-gray-600'} />
+                            <span className={`text-xs ${urgent ? 'text-red-500 font-semibold' : 'text-gray-600'}`}>
                               {getTimeRemaining(item.discount.endTime)}
                             </span>
                           </div>
                           {remaining !== null && (
-                            <span className="text-xs text-gray-400">{remaining}개 남음</span>
+                            <span className="text-xs text-gray-600">{remaining}개 남음</span>
                           )}
                         </>
                       ) : (
@@ -179,14 +199,15 @@ function MarketPageInner() {
                   <button
                     onClick={() => handleAdd(item)}
                     disabled={!item.isAvailable}
-                    className="w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center active:scale-90 transition-transform disabled:opacity-40 shrink-0"
+                    aria-label={`${item.name} 담기`}
+                    className="shrink-0 bg-orange-500 text-white rounded-2xl px-4 py-3 font-bold text-base flex items-center gap-1 active:scale-95 transition-transform disabled:opacity-40"
                   >
-                    <Plus size={20} />
+                    <Plus size={20} /> 담기
                   </button>
                 </div>
                 {inCart && (
                   <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between">
-                    <span className="text-xs text-orange-500 font-medium">장바구니에 {inCart.quantity}개 있어요</span>
+                    <span className="text-sm text-orange-500 font-semibold">장바구니에 {inCart.quantity}개 담겨 있어요</span>
                   </div>
                 )}
               </div>

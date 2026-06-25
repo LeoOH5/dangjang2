@@ -1,8 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { BackButton } from '@/components/back-button'
 import { useOwnerStore } from '@/lib/owner-store'
+import { useHydrated } from '@/lib/use-hydrated'
 import { Order, OrderStatus } from '@/lib/types'
 import { formatPrice } from '@/lib/utils'
 import { getOrdersByMarket, updateOrderStatus } from '@/lib/api'
@@ -19,16 +21,18 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; next?: 
 export default function OwnerOrdersPage() {
   const router = useRouter()
   const { owner } = useOwnerStore()
+  const hydrated = useHydrated()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'active' | 'all'>('active')
 
   useEffect(() => {
+    if (!hydrated) return
     if (!owner?.marketId) { router.replace('/owner'); return }
     loadOrders()
     const interval = setInterval(loadOrders, 8000)
     return () => clearInterval(interval)
-  }, [owner])
+  }, [owner, hydrated])
 
   async function loadOrders() {
     const data = await getOrdersByMarket(owner!.marketId!)
@@ -42,7 +46,7 @@ export default function OwnerOrdersPage() {
     loadOrders()
   }
 
-  if (!owner) return null
+  if (!hydrated || !owner) return null
 
   const displayOrders = filter === 'active'
     ? orders.filter((o) => o.status === 'pending' || o.status === 'confirmed' || o.status === 'ready')
@@ -52,10 +56,10 @@ export default function OwnerOrdersPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
-      <div className="bg-white px-4 pt-12 pb-4 sticky top-0 z-40 border-b border-gray-100">
+      <div className="bg-white px-4 pt-safe-top pb-4 sticky top-0 z-40 border-b border-gray-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => router.back()}><ArrowLeft size={22} className="text-gray-700" /></button>
+            <BackButton onClick={() => router.back()} />
             <h1 className="text-lg font-bold">주문 현황</h1>
             {pendingCount > 0 && (
               <span className="bg-red-500 text-white text-xs font-black px-2 py-0.5 rounded-full animate-pulse">
@@ -88,7 +92,7 @@ export default function OwnerOrdersPage() {
             {[1, 2].map((i) => <div key={i} className="h-32 bg-gray-100 rounded-2xl animate-pulse" />)}
           </div>
         ) : displayOrders.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
+          <div className="text-center py-16 text-gray-600">
             <p className="text-4xl mb-2">📋</p>
             <p className="font-medium text-gray-500">{filter === 'active' ? '처리할 주문이 없어요' : '주문 내역이 없어요'}</p>
           </div>
@@ -107,7 +111,7 @@ export default function OwnerOrdersPage() {
                     <span className="text-2xl font-black text-orange-500">{order.ticketNumber}</span>
                     <span className={`text-xs font-bold px-2 py-1 rounded-full ${config.color}`}>{config.label}</span>
                   </div>
-                  <p className="text-xs text-gray-400">{new Date(order.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="text-xs text-gray-600">{new Date(order.createdAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</p>
                 </div>
 
                 <div className="px-4 py-3">
